@@ -1,0 +1,29 @@
+---
+import MemeGrid from '@/components/MemeGrid'
+import '@/styles/global.css'
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="description" content="Small meme generators by Wintery." />
+    <meta property="og:title" content="Memes" />
+    <meta property="og:description" content="Small meme generators by Wintery." />
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070b14" media="(prefers-color-scheme: dark)" />
+    <title>Memes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-slate-50 font-sans text-slate-900 antialiased dark:bg-[#070b14] dark:text-slate-100">
+    <main class="mx-auto max-w-[880px] px-[max(5vw,16px)] pt-[clamp(40px,8vw,88px)] pb-10">
+      <h1 class="mb-8 text-[clamp(30px,5vw,40px)] leading-tight font-semibold tracking-[-0.025em]">Memes</h1>
+      <MemeGrid client:load />
+      <footer class="mt-14 border-t border-slate-200 pt-5 text-[13px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <a href="https://wintery.io" class="underline-offset-[3px] hover:text-slate-900 hover:underline dark:hover:text-slate-100">wintery.io</a>
+      </footer>
+    </main>
+  </body>
+</html>
