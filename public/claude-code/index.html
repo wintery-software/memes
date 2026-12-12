@@ -150,37 +150,39 @@ function timeText(){const v=F.t.value;if(!/^\d{2}:\d{2}/.test(v))return '5:18 AM
 
 const cv=$('cv');
 const MAXW=720,MINW=360,DPR=2;
-const FS=24,RH=Math.round(FS*1.1);
+const FS=24,RH=Math.round(FS*1.1),PB=Math.round(FS*.25);
 const BG='#141011',BAND='#3b3a3a',FG='#f4f4f4',DIM='#a3a3a3',CHEV='#8f8f8f',CLAY='#d97757';
 const SPIN0=['·','✢','*','✶','✻','✽'],SPIN=[...SPIN0,...SPIN0.slice().reverse()];
 const MONO="Menlo,'SF Mono','DejaVu Sans Mono','JetBrains Mono',ui-monospace,Consolas,monospace";
-let raf=0,cur=0,CW=14.4;
+let raf=0,cur=0,CW=14.4,OY=0;
 const M=()=>Math.round(CW*.5),TXf=()=>M()+Math.round(CW*2.5),IXf=()=>M()+Math.round(CW*.75);
 function wrap(ctx,text,maxW){const out=[];for(const para of text.split('\n')){let line='';for(const ch of para){const test=line+ch;if(line&&ctx.measureText(test).width>maxW){if(ch===' '){out.push(line);line='';continue}const sp=line.lastIndexOf(' ');if(sp>0){out.push(line.slice(0,sp));line=line.slice(sp+1)+ch}else{out.push(line);line=ch}}else line=test}out.push(line)}return out}
 function chevron(ctx,x,y){ctx.save();ctx.strokeStyle=CHEV;ctx.lineWidth=FS*.12;ctx.lineJoin='miter';const h=FS*.28,w=FS*.15;ctx.beginPath();ctx.moveTo(x-w,y-h);ctx.lineTo(x+w,y);ctx.lineTo(x-w,y+h);ctx.stroke();ctx.restore()}
 function glyph(ctx,ch,x,y,c){ctx.fillStyle=c;ctx.textAlign='center';ctx.fillText(ch,x,y);ctx.textAlign='start'}
-function lines(ctx,ls,x,y0,limit,color){ctx.fillStyle=color;let left=limit,ex=x,ey=y0+RH/2;for(let i=0;i<ls.length;i++){if(i>0&&left<=0)break;const ch=[...ls[i]];const s=ch.slice(0,Math.max(0,left)).join('');const cy=y0+RH*i+RH/2;ctx.fillText(s,x,cy);ex=x+ctx.measureText(s).width;ey=cy;left-=ch.length}return{x:ex,y:ey}}
+function lines(ctx,ls,x,y0,limit,color){ctx.fillStyle=color;let left=limit,ex=x,ey=y0+RH/2;for(let i=0;i<ls.length;i++){if(i>0&&left<=0)break;const ch=[...ls[i]];const s=ch.slice(0,Math.max(0,left)).join('');const cy=y0+RH*i+RH/2;ctx.fillText(s,x,cy+OY);ex=x+ctx.measureText(s).width;ey=cy;left-=ch.length}return{x:ex,y:ey}}
 const foot=()=>`${pastOf()} for ${durText()} · done ${timeText()}`;
 function layout(){const ctx=cv.getContext('2d');ctx.font=FS+'px '+MONO;CW=ctx.measureText('M').width||CW;const TX=TXf(),tw=MAXW-TX-M()*2;
 const pl=wrap(ctx,F.p.value||' ',tw),rl=wrap(ctx,F.r.value||' ',tw);
 const widest=Math.max(...pl.map(l=>ctx.measureText(l).width+CW),...rl.map(l=>ctx.measureText(l).width),ctx.measureText(foot()).width,ctx.measureText(ingOf()+'… (esc to interrupt)').width);
 const W=Math.min(MAXW,Math.max(MINW,Math.ceil(TX+widest+M()*2)));
-const top=Math.round(RH*.5),rTop=top+(pl.length+1)*RH,fTop=rTop+(rl.length+1)*RH;
+const top=Math.round(RH*.5),rTop=top+PB*2+(pl.length+1)*RH,fTop=rTop+(rl.length+1)*RH;
 return{W,H:fTop+RH+Math.round(RH*.5),pl,rl,top,rTop,fTop,TX}}
 function draw(st){st=st||{};const L=layout(),TX=L.TX,IX=IXf();
 if(cv.width!==L.W*DPR||cv.height!==L.H*DPR){cv.width=L.W*DPR;cv.height=L.H*DPR;cv.style.width=L.W+'px'}
 const ctx=cv.getContext('2d');ctx.setTransform(DPR,0,0,DPR,0,0);ctx.font=FS+'px '+MONO;ctx.textBaseline='middle';
+// 'middle' centers the em box, which leaves room for descenders below; center the cap height instead.
+{const m=ctx.measureText('H');OY=Math.round((m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2)}
 ctx.fillStyle=BG;ctx.fillRect(0,0,L.W,L.H);
-ctx.fillStyle=BAND;ctx.fillRect(M(),L.top,L.W-M()*2,L.pl.length*RH);
-chevron(ctx,IX,L.top+RH/2);
-const e=lines(ctx,L.pl,TX,L.top,st.pc==null?1e9:st.pc,FG);
+ctx.fillStyle=BAND;ctx.fillRect(M(),L.top,L.W-M()*2,L.pl.length*RH+PB*2);
+chevron(ctx,IX,L.top+PB+RH/2);
+const e=lines(ctx,L.pl,TX,L.top+PB,st.pc==null?1e9:st.pc,FG);
 if(st.cursor){ctx.fillStyle='#e6e6e6';ctx.fillRect(e.x+1,e.y-RH/2+2,Math.round(CW),RH-4)}
-if(st.spin!=null){const cy=L.rTop+RH/2;glyph(ctx,SPIN[st.spin%SPIN.length],IX,cy,CLAY);const s=ingOf()+'… ';ctx.fillStyle=CLAY;ctx.fillText(s,TX,cy);ctx.fillStyle='#7d7d7d';ctx.fillText('(esc to interrupt)',TX+ctx.measureText(s).width,cy);return}
+if(st.spin!=null){const cy=L.rTop+RH/2;glyph(ctx,SPIN[st.spin%SPIN.length],IX,cy,CLAY);const s=ingOf()+'… ';ctx.fillStyle=CLAY;ctx.fillText(s,TX,cy+OY);ctx.fillStyle='#7d7d7d';ctx.fillText('(esc to interrupt)',TX+ctx.measureText(s).width,cy+OY);return}
 if(st.noResp)return;
 ctx.fillStyle=FG;ctx.beginPath();ctx.arc(IX,L.rTop+RH/2,FS*.27,0,Math.PI*2);ctx.fill();
 lines(ctx,L.rl,TX,L.rTop,st.rc==null?1e9:st.rc,FG);
 if(st.noFoot)return;
-const fc=L.fTop+RH/2;glyph(ctx,'✻',IX,fc,DIM);ctx.fillStyle=DIM;ctx.fillText(foot(),TX,fc)}
+const fc=L.fTop+RH/2;glyph(ctx,'✻',IX,fc,DIM);ctx.fillStyle=DIM;ctx.fillText(foot(),TX,fc+OY)}
 const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0};
 const count=ls=>ls.reduce((a,l)=>a+[...l].length,0);
 const AN=$('anim');
