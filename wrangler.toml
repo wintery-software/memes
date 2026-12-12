@@ -1,8 +1,8 @@
-name = "meme"
+name = "memes"
 main = "worker/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = false
-routes = [{ pattern = "meme.wintery.io", custom_domain = true }]
+routes = [{ pattern = "memes.wintery.io", custom_domain = true }]
 
 [build]
 command = "npm run build"

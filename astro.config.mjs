@@ -3,7 +3,7 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://meme.wintery.io',
+  site: 'https://memes.wintery.io',
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
