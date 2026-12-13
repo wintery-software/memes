@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Press it.">
+<meta property="og:title" content="Button">
+<meta property="og:description" content="Press it.">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151312" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23e5484d'/%3E%3C/svg%3E">
+<title>Button</title>
+<style>
+/* VOICE deadpan, municipal, entirely sincere
+   IDEA one button; every press does something official and pointless
+   COLOUR warm paper, ink, one red button
+   TYPE system serif for the verdicts, system sans for the small print
+   LAYOUT a single centered column; the world drifts as you press */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#151312);--ink:light-dark(#1b1917,#efeae2);--mute:light-dark(#77716a,#9a938a);--line:light-dark(#e2ddd4,#2e2a27);--red:#e5484d;--red-d:#b8343a;--beige:0;--tilt:0deg;--moon:0cm}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:color-mix(in srgb,var(--bg),#d9c49a calc(var(--beige)*1%));color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;transition:background .6s}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:64px max(5vw,16px) 40px;text-align:center;transform:rotate(var(--tilt));transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
+.kick{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;width:clamp(150px,34vw,200px);aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;color:#fff;font:600 clamp(18px,3.6vw,22px)/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.02em;background:radial-gradient(circle at 35% 30%,#ff7a7e,var(--red) 55%,var(--red-d));box-shadow:0 10px 0 #8f2328,0 18px 30px -6px rgb(0 0 0/.35),inset 0 -6px 12px rgb(0 0 0/.18);transform:translateY(0);transition:transform .08s,box-shadow .08s,filter .3s}
+.btn:active:not(:disabled){transform:translateY(8px);box-shadow:0 2px 0 #8f2328,0 6px 12px -4px rgb(0 0 0/.35),inset 0 -4px 10px rgb(0 0 0/.18)}
+.btn:disabled{cursor:default;filter:saturate(.25) brightness(.9)}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:8px}
+.out{margin:0;max-width:22ch;min-height:2.4em;font:400 clamp(24px,4.6vw,36px)/1.2 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;text-wrap:balance}
+.out.in{animation:in .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.meta{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:19px}
+.meta span[hidden]{display:none}
+.moon{position:fixed;top:18px;right:22px;font-size:28px;line-height:1;transform:translateX(calc(var(--moon)*-1));transition:transform 1.6s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.goose{position:fixed;right:-10px;bottom:-80px;font-size:72px;line-height:1;transition:bottom .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.goose.on{bottom:-14px}
+footer{padding:0 max(5vw,16px) 28px;font-size:12px;color:var(--mute);text-align:center}
+footer a{color:inherit;text-underline-offset:3px}
+footer a:hover{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){main,.moon,.goose,body{transition:none}.out.in{animation:none}}
+</style>
+</head>
+<body>
+<div class="moon" id="moon" aria-hidden="true">🌙</div>
+<main>
+  <p class="kick" id="kick">Press it.</p>
+  <button class="btn" id="b" type="button">Press</button>
+  <p class="out" id="out" role="status" aria-live="polite"></p>
+  <p class="meta" id="meta">
+    <span id="m_n" hidden></span>
+    <span id="m_d" hidden></span>
+    <span id="m_m" hidden></span>
+    <span id="m_g" hidden></span>
+  </p>
+</main>
+<div class="goose" id="goose" aria-hidden="true">🪿</div>
+<footer><a href="/">memes</a> · <a href="https://wintery.io">wintery.io</a></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const B=$('b'),OUT=$('out'),root=document.documentElement;
+const S={n:0,ducks:0,moon:0,grav:0,beige:0,last:Date.now(),label:'Press'};
+
+const say=t=>{OUT.textContent=t;OUT.classList.remove('in');void OUT.offsetWidth;OUT.classList.add('in')};
+const relabel=t=>{S.label=t;B.textContent=t};
+const sec=n=>n===1?'1 second':`${n.toLocaleString('en-US')} seconds`;
+
+// Every outcome is final. None of them are explained.
+const DECK=[
+  ()=>{S.ducks++;return 'You have been issued one (1) duck.'},
+  ()=>{if(!S.ducks){S.ducks++;return 'You have no ducks to revoke. One (1) duck has been issued instead.'}S.ducks--;return 'One (1) duck has been revoked.'},
+  ()=>'The button has been informed.',
+  ()=>'Nothing happened. We apologize for the inconvenience.',
+  ()=>'Your press has been forwarded to the appropriate pigeon.',
+  ()=>{S.moon+=3;return 'The moon has been moved 3 cm to the left.'},
+  ()=>{S.grav++;return 'Gravity has been adjusted by 0.0001%. You may not notice.'},
+  ()=>'Thank you. Your soup is ready.',
+  ()=>'This press has been logged and will be ignored.',
+  ()=>{relabel('Teapot');return 'Error 418. The button is a teapot.'},
+  ()=>{goose();return 'A goose saw that.'},
+  ()=>{const s=Math.max(1,Math.round((Date.now()-S.last)/1000));return `You are now ${sec(s)} older.`},
+  ()=>'Please hold. Your call is important to the bees.',
+  ()=>'Press accepted. Press rejected. Press accepted.',
+  ()=>{rest();return 'The button would like some time alone.'},
+  ()=>'Wednesday has been moved to a later date.',
+  ()=>'Your spoon has been calibrated.',
+  ()=>'Correct.',
+  ()=>'Somewhere, a sock has been un-lost.',
+  ()=>'This page has been rated 4 out of 7 by a horse.',
+  ()=>{S.beige=Math.min(S.beige+6,60);return 'Your screen has been made slightly more beige.'},
+  ()=>'Your request was denied. The button was pressed anyway.',
+  ()=>'Press successful. Please press again to confirm.',
+  ()=>{relabel(['Prses','Pres','Push','Yes','Please','Button','Again'][Math.floor(Math.random()*7)]);return 'The button has been renamed. No reason was given.'},
+  ()=>'The letter Q has been temporarily disabled. You may not notice.',
+  ()=>`Your place in the queue: ${(2000+Math.floor(Math.random()*8000)).toLocaleString('en-US')}.`,
+];
+// Some presses are not left to chance.
+const AT={
+  1:()=>{S.ducks++;return 'You have been issued one (1) duck.'},
+  10:()=>'Ten. A round number. Nothing will be done about it.',
+  30:()=>'You have pressed the button 30 times. The button has pressed you 0 times. Think about that.',
+  50:()=>{goose();return 'The goose would like a word.'},
+  100:()=>'One hundred. A plaque has been ordered. It will not arrive.',
+};
+
+let bag=[];
+function draw(){
+  if(!bag.length){bag=DECK.map((_,i)=>i);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
+  return DECK[bag.pop()];
+}
+
+let gt=0;
+function goose(){const g=$('goose');g.classList.add('on');clearTimeout(gt);gt=setTimeout(()=>g.classList.remove('on'),2600)}
+function rest(){B.disabled=true;B.textContent='…';setTimeout(()=>{B.disabled=false;B.textContent=S.label},3200)}
+
+function render(){
+  root.style.setProperty('--moon',S.moon+'cm');
+  root.style.setProperty('--tilt',(S.grav*0.4)+'deg');
+  root.style.setProperty('--beige',S.beige);
+  const set=(id,t)=>{const el=$(id);el.hidden=!t;el.textContent=t||''};
+  set('m_n',`Pressed ${S.n.toLocaleString('en-US')} time${S.n===1?'':'s'}`);
+  set('m_d',S.ducks?`Ducks: ${S.ducks>12?'🦆 × '+S.ducks:'🦆'.repeat(S.ducks)}`:'');
+  set('m_m',S.moon?`Moon: ${S.moon} cm to the left`:'');
+  set('m_g',S.grav?`Gravity: −${(S.grav*0.0001).toFixed(4)}%`:'');
+}
+
+B.addEventListener('click',()=>{
+  if(B.disabled)return;
+  S.n++;
+  if(S.label==='Teapot')relabel('Press');
+  const pick=AT[S.n]||draw();
+  say(pick());
+  S.last=Date.now();
+  if(S.n===1)$('kick').textContent='Thank you.';
+  render();
+});
+}
+</script>
+</body>
+</html>

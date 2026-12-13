@@ -28,6 +28,20 @@ const MEMES: Meme[] = [
     footer: 'Churned for 2s · done 5:18 AM',
     cover: { image: { light: '/memes/claude-code-light.svg', dark: '/memes/claude-code-dark.svg' } },
   },
+  {
+    href: '/button/',
+    name: 'Button',
+    prompt: 'what does this button do',
+    response: 'yes',
+    footer: 'Mulled for 9h · done 4:04 AM',
+    cover: {
+      palette: {
+        light: ['#fde9dc', '#fbd5c1', '#f7bba0', '#f2967c', '#e5484d'],
+        dark: ['#241413', '#311816', '#3f1c1a', '#51201f', '#6e2629'],
+        disc: { light: ['#fff4ec', '#e5484d'], dark: ['#3a1b19', '#a8383c'] },
+      },
+    },
+  },
 ]
 
 const COL = 'mx-auto w-full max-w-[880px] px-[max(5vw,16px)]'
