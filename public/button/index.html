@@ -40,6 +40,18 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 footer{padding:0 max(5vw,16px) 28px;font-size:12px;color:var(--mute);text-align:center}
 footer a{color:inherit;text-underline-offset:3px}
 footer a:hover{color:var(--ink)}
+/* Cinema: the scene fills the screen, the verdicts become subtitles, black bars frame it. */
+.stage{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;display:block}
+.cine{color-scheme:dark}
+.cine body{background:#070605;color:#efe9de}
+.cine .kick{color:#cfc6b8;text-shadow:0 1px 3px #000}
+.cine .out{position:fixed;left:0;right:0;bottom:calc(8vh + 18px);margin:0 auto;padding:0 20px;max-width:32ch;min-height:0;font:500 clamp(17px,2.4vw,22px)/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#f6f1e4;text-shadow:0 1px 2px #000,0 0 10px rgba(0,0,0,.8)}
+.cine .meta{color:#b9b0a3;text-shadow:0 1px 2px #000}
+.cine body::before,.cine body::after{content:"";position:fixed;left:0;right:0;height:8vh;background:#000;z-index:0;pointer-events:none}
+.cine body::before{top:0}.cine body::after{bottom:0}
+.cine footer{position:relative;z-index:1;color:#6f675d}
+.cine footer a:hover{color:#efe9de}
+.cine .moon{z-index:1}
 @media(prefers-reduced-motion:reduce){main,.moon,.goose,body,.roll .btn{transition:none}.out.in{animation:none}}
 </style>
 </head>
@@ -224,36 +236,46 @@ if(!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermiss
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module">
-// A used arcade button on a table: opaque red plastic gone a little dull, a scuffed
-// steel bezel, a dusty black housing, seen from where a standing person would see it.
+// A used arcade button on an old wooden table, lit by one desk lamp in a dark room,
+// shot like a film: shallow focus, grain, halation, a graded image at 24 frames a second.
 // If WebGL or the CDN is missing, the flat CSS button above stays in charge.
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {TeapotGeometry} from 'three/addons/geometries/TeapotGeometry.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 
 const roll=document.getElementById('roll'),B=document.getElementById('b');
-const r=new THREE.WebGLRenderer({antialias:true,alpha:true});
-r.setPixelRatio(Math.min(devicePixelRatio,2));
+const r=new THREE.WebGLRenderer({antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,1.5));
 r.toneMapping=THREE.AgXToneMapping;
-r.toneMappingExposure=1;
+r.toneMappingExposure=1.1;
 r.shadowMap.enabled=true;
-r.shadowMap.type=THREE.PCFSoftShadowMap;
-roll.prepend(r.domElement);
+r.shadowMap.type=THREE.PCFShadowMap;
+r.domElement.className='stage';document.body.prepend(r.domElement);
 
 const scene=new THREE.Scene();
 const pm=new THREE.PMREMGenerator(r);
 scene.environment=pm.fromScene(new RoomEnvironment(),0.06).texture;
-scene.environmentIntensity=.45;
-// One warm window light from the upper left, soft, plus a cool bounce from the room.
-const key=new THREE.DirectionalLight(0xfff0dc,2.4);
-key.position.set(-2.6,6,1.6);key.castShadow=true;
-key.shadow.mapSize.set(1024,1024);key.shadow.radius=6;key.shadow.bias=-.0008;key.shadow.normalBias=.06;
-Object.assign(key.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:1,far:14});
-scene.add(key);
-scene.add(new THREE.HemisphereLight(0xdfe6ee,0x6b5d50,.35));
+scene.environmentIntensity=.12;
+scene.background=new THREE.Color(0x070605);
+scene.fog=new THREE.FogExp2(0x070605,.07);
+// A desk lamp off to the upper left: a warm pool on the table that dies into the dark.
+const key=new THREE.SpotLight(0xffc98f,560,0,.5,.7,2);
+key.position.set(-3.2,6.4,1.4);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);key.shadow.radius=5;key.shadow.bias=-.0008;key.shadow.normalBias=.06;
+key.shadow.camera.near=2;key.shadow.camera.far=16;
+scene.add(key,key.target);
+// The rest of the room is a cold, dim spill from a window somewhere behind.
+const rim=new THREE.DirectionalLight(0x8fa6c8,.5);rim.position.set(3,3,-5);scene.add(rim);
+scene.add(new THREE.HemisphereLight(0x51607a,0x1a120c,.12));
 
-const cam=new THREE.PerspectiveCamera(27,1,.1,50);
-cam.position.set(0,6.9,3.3);cam.lookAt(0,.1,.12);
+const cam=new THREE.PerspectiveCamera(30,1,.1,80);
+const VIEW=new THREE.Vector3(0,6.2,3.6).normalize(),AIM=new THREE.Vector3(0,.15,.1);
 
 const rig=new THREE.Group();scene.add(rig);
 
@@ -332,12 +354,26 @@ const bezel=shadowed(new THREE.Mesh(new THREE.TorusGeometry(1.2,.085,32,160),
   new THREE.MeshStandardMaterial({map:tex(bc,true),metalness:1,roughness:1,roughnessMap:tex(br)})));
 bezel.geometry.rotateX(-Math.PI/2);planar(bezel.geometry,1.4);bezel.position.y=.44;rig.add(bezel);
 
-// ---- Ground: only the shadow, so the page's own paper shows through. ----
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.ShadowMaterial({opacity:.32}));
-ground.rotation.x=-Math.PI/2;ground.position.y=-.06;ground.receiveShadow=true;rig.add(ground);
+// ---- Table: old varnished wood, rings and scuffs, worn pale where elbows go. ----
+const [wc,tw]=canvas(1024),[wr,wrx]=canvas(1024);
+{
+  tw.fillStyle='#3b2516';tw.fillRect(0,0,1024,1024);
+  for(let y=0;y<1024;y+=1){
+    const k=Math.sin(y*.045+Math.sin(y*.011)*4)*.5+Math.sin(y*.31)*.15+rand(-.12,.12);
+    tw.fillStyle=k>0?`rgba(95,62,38,${k*.5})`:`rgba(18,10,6,${-k*.6})`;tw.fillRect(0,y,1024,1);
+  }
+  for(let i=0;i<9;i++){const y=rand(0,1024);tw.fillStyle='rgba(12,7,4,.5)';tw.fillRect(0,y,1024,rand(1,2.5))}
+  tw.globalAlpha=.35;scratches(tw,1024,120,'#a88866',120);tw.globalAlpha=1;
+  for(let i=0;i<3;i++){const x=rand(200,824),y=rand(200,824),rr=rand(50,80);tw.strokeStyle='rgba(20,12,6,.35)';tw.lineWidth=rand(2,4);tw.beginPath();tw.arc(x,y,rr,rand(0,3),rand(4,6.3));tw.stroke()}
+  wrx.fillStyle='#8a8a8a';wrx.fillRect(0,0,1024,1024);mottle(wrx,1024,'#8a8a8a',.18,24);scratches(wrx,1024,200,'#d0d0d0',140);
+}
+const wood=tex(wc,true),woodR=tex(wr);
+for(const t of [wood,woodR]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3)}
+const table=new THREE.Mesh(new THREE.PlaneGeometry(26,26),new THREE.MeshStandardMaterial({map:wood,roughnessMap:woodR,roughness:1,bumpMap:woodR,bumpScale:.4}));
+table.rotation.x=-Math.PI/2;table.rotation.z=.12;table.position.y=-.06;table.receiveShadow=true;scene.add(table);
 const [ac,ax]=canvas(256);{const g=ax.createRadialGradient(128,128,80,128,128,124);g.addColorStop(0,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');ax.fillStyle=g;ax.fillRect(0,0,256,256)}
 const ao=new THREE.Mesh(new THREE.PlaneGeometry(3.5,3.5),new THREE.MeshBasicMaterial({map:tex(ac),transparent:true,depthWrite:false}));
-ao.rotation.x=-Math.PI/2;ao.position.y=-.055;rig.add(ao);
+ao.rotation.x=-Math.PI/2;ao.position.y=-.05;rig.add(ao);
 
 // ---- Cap: solid red plastic. Dull at the rim, polished and smudged where thumbs land. ----
 const H=.5,R=1.06,E=.17,N=1024;
@@ -391,23 +427,73 @@ window.BTN3D={
   tilt:(b,g)=>{tx=clamp((b-45)*D*.35,.35);tz=clamp(-g*D*.35,.35);dirty=true},
 };
 
-function size(){const w=roll.clientWidth;r.setSize(w,w,false);dirty=true}
-const ro=new ResizeObserver(size);ro.observe(roll);size();
+// ---- The lens and the film stock. ----
+const comp=new EffectComposer(r);
+comp.addPass(new RenderPass(scene,cam));
+const dof=new BokehPass(scene,cam,{focus:8,aperture:.0025,maxblur:.012});comp.addPass(dof);
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.28,.6,.82);comp.addPass(bloom);
+comp.addPass(new OutputPass());
+const film=new ShaderPass({
+  uniforms:{tDiffuse:{value:null},t:{value:0},res:{value:new THREE.Vector2(1,1)}},
+  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform sampler2D tDiffuse;uniform float t;uniform vec2 res;varying vec2 v;
+  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  void main(){
+    // Gate weave: the frame never sits quite still in the projector.
+    vec2 uv=v+vec2(sin(t*7.3),cos(t*5.1))*.0007;
+    vec2 d=uv-.5;float r2=dot(d,d);
+    // A cheap lens: colour fringes toward the edges.
+    vec3 c=vec3(texture2D(tDiffuse,uv-d*.006*r2*4.).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv+d*.006*r2*4.).b);
+    float l=dot(c,vec3(.299,.587,.114));
+    // Grade: lifted, slightly green-teal shadows, warm highlights, a little less saturation.
+    c=mix(vec3(l),c,.82);
+    c+=mix(vec3(.012,.03,.035),vec3(.035,.012,-.02),smoothstep(.1,.7,l));
+    c=.03+c*.95;
+    // Vignette.
+    c*=mix(1.,smoothstep(.95,.2,length(d*vec2(1.,.85))),.75);
+    // Grain, strongest in the mids, new every frame.
+    float g=h(floor(uv*res/1.5)+fract(t*24.)*91.7)-.5;
+    c+=g*.07*(1.-abs(l-.45)*1.4);
+    gl_FragColor=vec4(c,1.);
+  }`});
+comp.addPass(film);
 
-let last=performance.now();
+const calmCam=matchMedia('(prefers-reduced-motion: reduce)');
+let W=0,Hh=0,dist=8;
+function size(){
+  W=innerWidth;Hh=innerHeight;r.setSize(W,Hh);comp.setSize(W,Hh);comp.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  film.uniforms.res.value.set(W,Hh);cam.aspect=W/Hh;dirty=true;
+}
+addEventListener('resize',size);size();
+// Frame the shot so the button sits exactly under the real <button>, at its size.
+function frame(time){
+  const b=roll.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;
+  dist=3.1*Hh/(2*Math.tan(cam.fov*Math.PI/360)*b.width*.9);
+  const shake=calmCam.matches?0:1;
+  const n=(f,a)=>(Math.sin(time*f)+Math.sin(time*f*2.3+1.7)*.5)*a*shake;
+  cam.position.copy(VIEW).multiplyScalar(dist).add(AIM);
+  cam.position.x+=n(.37,.025*dist/8);cam.position.y+=n(.29,.02*dist/8);
+  cam.lookAt(AIM.x+n(.43,.008),AIM.y,AIM.z+n(.31,.008));
+  cam.setViewOffset(W,Hh,W/2-cx,Hh/2-cy,W,Hh);
+  dof.uniforms.focus.value=dist;
+}
+
+let last=performance.now(),acc=0;
 function tick(now){
-  const dt=Math.min((now-last)/1000,1/30);last=now;
+  const dt=Math.min((now-last)/1000,1/30);last=now;acc+=dt;
   const damp=calm.matches?60:down?38:11;
   vy+=(-900*(y-(down?-.26:0))-damp*vy)*dt;y+=vy*dt;
   vwx+=(-160*wx-6*vwx)*dt;wx+=vwx*dt;vwz+=(-160*wz-6*vwz)*dt;wz+=vwz*dt;
   cap.position.y=.32+y;cap.rotation.x=wx*.12;cap.rotation.z=wz*.12;
   rig.rotation.x+=(tx-rig.rotation.x)*Math.min(1,dt*8);rig.rotation.z+=(tz-rig.rotation.z)*Math.min(1,dt*8);
-  const moving=Math.abs(vy)>1e-3||Math.abs(vwx)+Math.abs(vwz)>1e-3||Math.abs(tx-rig.rotation.x)+Math.abs(tz-rig.rotation.z)>1e-4;
-  if(moving||dirty){r.render(scene,cam);dirty=false}
+  // Film runs at 24 frames a second.
+  if(acc>=1/24||dirty){acc=0;dirty=false;const t=now/1000;frame(t);film.uniforms.t.value=t;comp.render()}
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
+document.documentElement.classList.add('cine');
 roll.classList.add('gl');
+
 </script>
 </body>
 </html>
