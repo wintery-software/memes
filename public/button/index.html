@@ -224,7 +224,8 @@ if(!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermiss
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module">
-// A real arcade button: chrome bezel, black housing, glossy red cap on a spring.
+// A used arcade button on a table: opaque red plastic gone a little dull, a scuffed
+// steel bezel, a dusty black housing, seen from where a standing person would see it.
 // If WebGL or the CDN is missing, the flat CSS button above stays in charge.
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -233,58 +234,146 @@ import {TeapotGeometry} from 'three/addons/geometries/TeapotGeometry.js';
 const roll=document.getElementById('roll'),B=document.getElementById('b');
 const r=new THREE.WebGLRenderer({antialias:true,alpha:true});
 r.setPixelRatio(Math.min(devicePixelRatio,2));
-r.toneMapping=THREE.ACESFilmicToneMapping;
-r.toneMappingExposure=1.05;
+r.toneMapping=THREE.AgXToneMapping;
+r.toneMappingExposure=1;
+r.shadowMap.enabled=true;
+r.shadowMap.type=THREE.PCFSoftShadowMap;
 roll.prepend(r.domElement);
 
 const scene=new THREE.Scene();
 const pm=new THREE.PMREMGenerator(r);
-scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
-const key=new THREE.DirectionalLight(0xffffff,1.4);key.position.set(-3,6,4);scene.add(key);
+scene.environment=pm.fromScene(new RoomEnvironment(),0.06).texture;
+scene.environmentIntensity=.45;
+// One warm window light from the upper left, soft, plus a cool bounce from the room.
+const key=new THREE.DirectionalLight(0xfff0dc,2.4);
+key.position.set(-2.6,6,1.6);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);key.shadow.radius=6;key.shadow.bias=-.0008;key.shadow.normalBias=.06;
+Object.assign(key.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:1,far:14});
+scene.add(key);
+scene.add(new THREE.HemisphereLight(0xdfe6ee,0x6b5d50,.35));
 
-const cam=new THREE.PerspectiveCamera(30,1,.1,50);
-cam.position.set(0,5.4,5.2);cam.lookAt(0,.05,0);
+const cam=new THREE.PerspectiveCamera(27,1,.1,50);
+cam.position.set(0,6.9,3.3);cam.lookAt(0,.1,.12);
 
 const rig=new THREE.Group();scene.add(rig);
-const lathe=(pts,seg=96)=>new THREE.LatheGeometry(pts.map(([x,y])=>new THREE.Vector2(x,y)),seg);
-const arc=(cx,cy,rad,a0,a1,n=10)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return [cx+rad*Math.cos(a),cy+rad*Math.sin(a)]});
 
-// Housing: a squat black puck with a soft shoulder.
-const housing=new THREE.Mesh(lathe([[0,.42],[1.3,.42],...arc(1.3,.3,.12,Math.PI/2,0),[1.5,.06],...arc(1.44,.06,.06,0,-Math.PI/2,4),[0,0]]),
-  new THREE.MeshPhysicalMaterial({color:0x141416,roughness:.32,metalness:.1,clearcoat:.6,clearcoatRoughness:.25,envMapIntensity:.7}));
+// ---- Procedural surface wear, drawn once into canvases. ----
+const rand=(a=0,b=1)=>a+Math.random()*(b-a);
+function canvas(n=1024){const c=document.createElement('canvas');c.width=c.height=n;return [c,c.getContext('2d')]}
+// Soft blotches at several scales, then per-pixel grain.
+function mottle(c,n,base,amt,grain){
+  c.fillStyle=base;c.fillRect(0,0,n,n);
+  for(const [count,size,alpha] of [[60,n/4,amt*.5],[220,n/14,amt*.7],[900,n/60,amt]]){
+    for(let i=0;i<count;i++){
+      const x=rand(0,n),y=rand(0,n),s=rand(.4,1)*size,g=c.createRadialGradient(x,y,0,x,y,s);
+      const v=Math.random()<.5?0:255;g.addColorStop(0,`rgba(${v},${v},${v},${alpha*rand(.3,1)})`);g.addColorStop(1,`rgba(${v},${v},${v},0)`);
+      c.fillStyle=g;c.fillRect(x-s,y-s,s*2,s*2);
+    }
+  }
+  const im=c.getImageData(0,0,n,n),d=im.data;
+  for(let i=0;i<d.length;i+=4){const k=(Math.random()-.5)*grain;d[i]+=k;d[i+1]+=k;d[i+2]+=k}
+  c.putImageData(im,0,0);
+}
+function scratches(c,n,count,color,len){
+  c.strokeStyle=color;c.lineCap='round';
+  for(let i=0;i<count;i++){
+    const x=rand(0,n),y=rand(0,n),a=rand(0,Math.PI*2),l=rand(.2,1)*len;
+    c.lineWidth=rand(.5,1.2);c.globalAlpha=rand(.08,.3);
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke();
+  }
+  c.globalAlpha=1;
+}
+// Fingerprint-ish smudges: a few soft ellipses of tight concentric arcs.
+function prints(c,n,count,color){
+  c.strokeStyle=color;
+  for(let i=0;i<count;i++){
+    const x=n/2+rand(-.16,.16)*n,y=n/2+rand(-.16,.16)*n,rx=rand(.05,.08)*n,ry=rx*rand(1.2,1.5),rot=rand(0,Math.PI);
+    c.globalAlpha=rand(.12,.25);
+    for(let k=4;k<rx;k+=3.2){c.lineWidth=1.1;c.beginPath();c.ellipse(x,y,k,k*ry/rx,rot,rand(0,1),Math.PI*2-rand(0,1));c.stroke()}
+  }
+  c.globalAlpha=1;
+}
+// Grime that settles where a surface meets its neighbour (a ring at radius f of the map).
+function ring(c,n,f,w,color){
+  const g=c.createRadialGradient(n/2,n/2,n/2*(f-w),n/2,n/2,n/2*f);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,color);
+  c.fillStyle=g;c.beginPath();c.arc(n/2,n/2,n/2*f,0,Math.PI*2);c.arc(n/2,n/2,n/2*(f+.04),0,Math.PI*2,true);c.fill();
+  c.fillStyle=color;c.beginPath();c.arc(n/2,n/2,n/2*(f+.04),0,Math.PI*2);c.arc(n/2,n/2,n/2,0,Math.PI*2,true);c.fill();
+}
+// Walls get a top-down projection's outer edge stretched over them: keep that band plain.
+function band(c,n,f,color){c.fillStyle=color;c.beginPath();c.arc(n/2,n/2,n,0,Math.PI*2);c.arc(n/2,n/2,n/2*f,0,Math.PI*2,true);c.fill()}
+const tex=(cv,srgb)=>{const t=new THREE.CanvasTexture(cv);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+
+// Top-down projection, so the label and the wear land where they would on the real thing.
+function planar(geo,R){
+  const p=geo.attributes.position,uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)/(2*R)+.5;uv[i*2+1]=-p.getZ(i)/(2*R)+.5}
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));return geo;
+}
+// Profiles are written top to bottom; Lathe wants them bottom to top or the faces point inward.
+const lathe=(pts,R,seg=128)=>{const g=new THREE.LatheGeometry(pts.slice().reverse().map(([x,y])=>new THREE.Vector2(x,y)),seg);return planar(g,R)};
+const arc=(cx,cy,rad,a0,a1,n=12)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return [cx+rad*Math.cos(a),cy+rad*Math.sin(a)]});
+const shadowed=m=>{m.castShadow=m.receiveShadow=true;return m};
+
+// ---- Housing: textured black ABS with dust in it. ----
+const HR=1.5;
+const [hc,hx]=canvas(512);mottle(hx,512,'#1f1e1c',.05,10);
+hx.fillStyle='rgba(190,180,165,.07)';for(let i=0;i<1400;i++){hx.fillRect(rand(0,512),rand(0,512),rand(.5,1.5),rand(.5,1.5))}
+band(hx,512,.86,'#1d1c1b');
+const [hr,hrx]=canvas(512);mottle(hrx,512,'#c2c2c2',.12,26);band(hrx,512,.86,'#b8b8b8');
+const housing=shadowed(new THREE.Mesh(lathe([[0,.42],[1.3,.42],...arc(1.3,.3,.12,Math.PI/2,0),[1.42,.12],...arc(1.36,.08,.14,0,-Math.PI/2,6),[0,-.06]],HR),
+  new THREE.MeshStandardMaterial({map:tex(hc,true),roughnessMap:tex(hr),roughness:1,metalness:0,bumpMap:tex(hr),bumpScale:.6})));
 rig.add(housing);
-// Chrome bezel.
-const bezel=new THREE.Mesh(new THREE.TorusGeometry(1.2,.085,24,128),new THREE.MeshStandardMaterial({color:0xe6e6e6,metalness:1,roughness:.12}));
-bezel.rotation.x=-Math.PI/2;bezel.position.y=.44;rig.add(bezel);
-// Shadow under everything.
-const sc=document.createElement('canvas');sc.width=sc.height=256;
-{const c=sc.getContext('2d'),g=c.createRadialGradient(128,128,60,128,128,124);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,256,256)}
-const shadow=new THREE.Mesh(new THREE.PlaneGeometry(3.9,3.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));
-shadow.rotation.x=-Math.PI/2;shadow.position.y=-.01;rig.add(shadow);
 
-// The cap rides on a spring inside the bezel.
-const cap=new THREE.Group();cap.position.y=.32;rig.add(cap);
-const red=new THREE.MeshPhysicalMaterial({color:0xc4141c,roughness:.3,metalness:0,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:.55});
-const H=.5,R=1.06,E=.16;
-const body=new THREE.Mesh(lathe([[0,H+.03],[R-E-.3,H+.02],[R-E,H],...arc(R-E,H-E,E,Math.PI/2,0),[R,0],[0,0]]),red);
-cap.add(body);
-const lc=document.createElement('canvas');lc.width=lc.height=512;
-const lt=new THREE.CanvasTexture(lc);lt.colorSpace=THREE.SRGBColorSpace;lt.anisotropy=4;
-const label=new THREE.Mesh(new THREE.CircleGeometry(.82,64),new THREE.MeshStandardMaterial({map:lt,transparent:true,roughness:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
-label.rotation.x=-Math.PI/2;label.position.y=H+.032;cap.add(label);
+// ---- Bezel: steel, brushed and tarnished, dirt in the inner edge. ----
+const [bc,bx]=canvas(512);mottle(bx,512,'#a9a49b',.10,14);ring(bx,512,.70,.06,'rgba(60,50,40,.5)');
+const [br,brx]=canvas(512);mottle(brx,512,'#6a6a6a',.18,30);scratches(brx,512,160,'#b0b0b0',60);
+const bezel=shadowed(new THREE.Mesh(new THREE.TorusGeometry(1.2,.085,32,160),
+  new THREE.MeshStandardMaterial({map:tex(bc,true),metalness:1,roughness:1,roughnessMap:tex(br)})));
+bezel.geometry.rotateX(-Math.PI/2);planar(bezel.geometry,1.4);bezel.position.y=.44;rig.add(bezel);
+
+// ---- Ground: only the shadow, so the page's own paper shows through. ----
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.ShadowMaterial({opacity:.32}));
+ground.rotation.x=-Math.PI/2;ground.position.y=-.06;ground.receiveShadow=true;rig.add(ground);
+const [ac,ax]=canvas(256);{const g=ax.createRadialGradient(128,128,80,128,128,124);g.addColorStop(0,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');ax.fillStyle=g;ax.fillRect(0,0,256,256)}
+const ao=new THREE.Mesh(new THREE.PlaneGeometry(3.5,3.5),new THREE.MeshBasicMaterial({map:tex(ac),transparent:true,depthWrite:false}));
+ao.rotation.x=-Math.PI/2;ao.position.y=-.055;rig.add(ao);
+
+// ---- Cap: solid red plastic. Dull at the rim, polished and smudged where thumbs land. ----
+const H=.5,R=1.06,E=.17,N=1024;
+const [cbase,cbx]=canvas(N);mottle(cbx,N,'#9c2a27',.07,8);
+// Sun-faded, finger-worn centre; grime at the rim.
+{const g=cbx.createRadialGradient(N/2,N/2,0,N/2,N/2,N*.36);g.addColorStop(0,'rgba(215,160,140,.12)');g.addColorStop(1,'rgba(215,160,140,0)');cbx.fillStyle=g;cbx.fillRect(0,0,N,N)}
+ring(cbx,N,.86,.2,'rgba(40,18,14,.28)');
+scratches(cbx,N,35,'#e0c4b8',50);
+band(cbx,N,.9,'#82241f');
+const [cc,ccx]=canvas(N);
+const [cr,crx]=canvas(N);mottle(crx,N,'#909090',.14,20);
+{const g=crx.createRadialGradient(N/2,N/2,0,N/2,N/2,N*.34);g.addColorStop(0,'rgba(40,40,40,.55)');g.addColorStop(1,'rgba(40,40,40,0)');crx.fillStyle=g;crx.fillRect(0,0,N,N)}
+prints(crx,N,5,'#d0d0d0');scratches(crx,N,70,'#b8b8b8',60);band(crx,N,.9,'#9a9a9a');
+const capMap=tex(cc,true);
+const red=new THREE.MeshStandardMaterial({map:capMap,roughness:1,roughnessMap:tex(cr),metalness:0,bumpMap:tex(cr),bumpScale:.25});
+// Printed label: off-white ink, rubbed thin in the middle where it gets pressed.
 function draw(t){
-  const c=lc.getContext('2d');c.clearRect(0,0,512,512);
-  let f=150;c.font=`700 ${f}px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif`;
-  while(c.measureText(t).width>400&&f>40){f-=6;c.font=`700 ${f}px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif`}
-  c.textAlign='center';c.textBaseline='middle';
-  c.fillStyle='rgba(120,20,25,.55)';c.fillText(t,256,262);
-  c.fillStyle='rgba(255,255,255,.95)';c.fillText(t,256,256);
-  lt.needsUpdate=true;
+  ccx.drawImage(cbase,0,0);
+  const [lc,lx]=canvas(N);
+  let f=N*.2;const font=s=>`800 ${s}px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif`;
+  lx.font=font(f);while(lx.measureText(t).width>N*.62&&f>40){f-=8;lx.font=font(f)}
+  lx.textAlign='center';lx.textBaseline='middle';lx.fillStyle='#ebe3d6';lx.fillText(t,N/2,N/2);
+  lx.globalCompositeOperation='destination-out';
+  for(let i=0;i<2600;i++){const d=Math.hypot(rand(-1,1),rand(-1,1));const x=N/2+rand(-.3,.3)*N,y=N/2+rand(-.12,.12)*N;lx.globalAlpha=rand(.2,.9)*(1-Math.min(1,Math.hypot(x-N/2,y-N/2)/(N*.32)))+.05*d;lx.beginPath();lx.arc(x,y,rand(1,5),0,Math.PI*2);lx.fill()}
+  lx.globalAlpha=1;scratches(lx,N,40,'#000',140);
+  ccx.globalAlpha=.9;ccx.drawImage(lc,0,0);ccx.globalAlpha=1;
+  capMap.needsUpdate=true;
 }
 draw(B.textContent);
-const pot=new THREE.Mesh(new TeapotGeometry(.5,12),red);pot.position.y=.62;pot.rotation.y=-.5;pot.visible=false;cap.add(pot);
+const cap=new THREE.Group();cap.position.y=.32;rig.add(cap);
+const body=shadowed(new THREE.Mesh(lathe([[0,H+.035],[R-E-.3,H+.025],[R-E,H],...arc(R-E,H-E,E,Math.PI/2,0),[R,0],[0,0]],R*1.0),red));
+cap.add(body);
+const potMat=new THREE.MeshStandardMaterial({color:0x8f2724,roughness:.55,metalness:0});
+const pot=shadowed(new THREE.Mesh(new TeapotGeometry(.5,12),potMat));pot.position.y=.62;pot.rotation.y=-.5;pot.visible=false;cap.add(pot);
 
-// Springs: press depth, cap wobble, and the whole rig leaning with the phone.
+// ---- Springs: press depth, cap wobble, and the whole rig leaning with the phone. ----
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 let down=false,y=0,vy=0,wx=0,wz=0,vwx=0,vwz=0,tx=0,tz=0,dirty=true;
 const press=d=>{if(down!==d){down=d;dirty=true}};
@@ -297,9 +386,9 @@ B.addEventListener('click',e=>{if(!e.detail){press(true);setTimeout(()=>press(fa
 const clamp=(x,a)=>Math.max(-a,Math.min(a,x)),D=Math.PI/180;
 window.BTN3D={
   label:t=>{draw(t);dirty=true},
-  teapot:on=>{pot.visible=on;body.visible=label.visible=!on;dirty=true},
+  teapot:on=>{pot.visible=on;body.visible=!on;dirty=true},
   wobble:()=>{vwx+=(Math.random()-.5)*14;vwz+=(Math.random()-.5)*14;vy+=2.5;dirty=true},
-  tilt:(b,g)=>{tx=clamp((b-45)*D*.45,.45);tz=clamp(-g*D*.45,.45);dirty=true},
+  tilt:(b,g)=>{tx=clamp((b-45)*D*.35,.35);tz=clamp(-g*D*.35,.35);dirty=true},
 };
 
 function size(){const w=roll.clientWidth;r.setSize(w,w,false);dirty=true}
@@ -309,7 +398,7 @@ let last=performance.now();
 function tick(now){
   const dt=Math.min((now-last)/1000,1/30);last=now;
   const damp=calm.matches?60:down?38:11;
-  vy+=(-900*(y-(down?-.28:0))-damp*vy)*dt;y+=vy*dt;
+  vy+=(-900*(y-(down?-.26:0))-damp*vy)*dt;y+=vy*dt;
   vwx+=(-160*wx-6*vwx)*dt;wx+=vwx*dt;vwz+=(-160*wz-6*vwz)*dt;wz+=vwz*dt;
   cap.position.y=.32+y;cap.rotation.x=wx*.12;cap.rotation.z=wz*.12;
   rig.rotation.x+=(tx-rig.rotation.x)*Math.min(1,dt*8);rig.rotation.z+=(tz-rig.rotation.z)*Math.min(1,dt*8);
