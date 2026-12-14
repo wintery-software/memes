@@ -20,37 +20,41 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:color-mix(in srgb,var(--bg),#d9c49a calc(var(--beige)*1%));color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;transition:background .6s}
-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:64px max(5vw,16px) 40px;text-align:center;transform:rotate(var(--tilt));transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:64px max(5vw,16px) 40px;text-align:center;transform:rotate(calc(var(--tilt) + var(--flip,0deg)));transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
 .kick{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.roll{position:relative;width:clamp(260px,78vw,360px);aspect-ratio:1;margin-block:-36px;display:grid;place-items:center}
+.roll canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.roll:not(.gl) .btn{translate:var(--rx,0px) var(--ry,0px);transition:translate .2s linear,transform .08s,box-shadow .08s}
+.roll.gl .btn{position:absolute;inset:14% 12% 20%;width:auto;aspect-ratio:auto;background:none;box-shadow:none;color:transparent;transform:none}
 .btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;width:clamp(150px,34vw,200px);aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;color:#fff;font:600 clamp(18px,3.6vw,22px)/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.02em;background:radial-gradient(circle at 35% 30%,#ff7a7e,var(--red) 55%,var(--red-d));box-shadow:0 10px 0 #8f2328,0 18px 30px -6px rgb(0 0 0/.35),inset 0 -6px 12px rgb(0 0 0/.18);transform:translateY(0);transition:transform .08s,box-shadow .08s,filter .3s}
-.btn:active:not(:disabled){transform:translateY(8px);box-shadow:0 2px 0 #8f2328,0 6px 12px -4px rgb(0 0 0/.35),inset 0 -4px 10px rgb(0 0 0/.18)}
-.btn:disabled{cursor:default;filter:saturate(.25) brightness(.9)}
+.btn:active{transform:translateY(8px);box-shadow:0 2px 0 #8f2328,0 6px 12px -4px rgb(0 0 0/.35),inset 0 -4px 10px rgb(0 0 0/.18)}
 .btn:focus-visible{outline:3px solid var(--ink);outline-offset:8px}
 .out{margin:0;max-width:22ch;min-height:2.4em;font:400 clamp(24px,4.6vw,36px)/1.2 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;text-wrap:balance}
 .out.in{animation:in .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .meta{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:19px}
 .meta span[hidden]{display:none}
-.moon{position:fixed;top:18px;right:22px;font-size:28px;line-height:1;transform:translateX(calc(var(--moon)*-1));transition:transform 1.6s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.moon{position:fixed;top:18px;right:22px;font-size:28px;line-height:1;transform:translate(calc(var(--moon)*-1 + var(--mx,0px)),var(--my,0px));transition:transform 1.6s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .goose{position:fixed;right:-10px;bottom:-80px;font-size:72px;line-height:1;transition:bottom .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .goose.on{bottom:-14px}
 footer{padding:0 max(5vw,16px) 28px;font-size:12px;color:var(--mute);text-align:center}
 footer a{color:inherit;text-underline-offset:3px}
 footer a:hover{color:var(--ink)}
-@media(prefers-reduced-motion:reduce){main,.moon,.goose,body{transition:none}.out.in{animation:none}}
+@media(prefers-reduced-motion:reduce){main,.moon,.goose,body,.roll .btn{transition:none}.out.in{animation:none}}
 </style>
 </head>
 <body>
 <div class="moon" id="moon" aria-hidden="true">🌙</div>
 <main>
   <p class="kick" id="kick">Press it.</p>
-  <button class="btn" id="b" type="button">Press</button>
+  <div class="roll" id="roll"><button class="btn" id="b" type="button">Press</button></div>
   <p class="out" id="out" role="status" aria-live="polite"></p>
   <p class="meta" id="meta">
     <span id="m_n" hidden></span>
     <span id="m_d" hidden></span>
     <span id="m_m" hidden></span>
     <span id="m_g" hidden></span>
+    <span id="m_s" hidden></span>
   </p>
 </main>
 <div class="goose" id="goose" aria-hidden="true">🪿</div>
@@ -60,10 +64,12 @@ footer a:hover{color:var(--ink)}
 {
 const $=id=>document.getElementById(id);
 const B=$('b'),OUT=$('out'),root=document.documentElement;
-const S={n:0,ducks:0,moon:0,grav:0,beige:0,last:Date.now(),label:'Press'};
+const S={n:0,ducks:0,moon:0,grav:0,beige:0,shakes:0,heading:null,last:Date.now(),label:'Press'};
+const DIRS=['north','north-northeast','northeast','east-northeast','east','east-southeast','southeast','south-southeast','south','south-southwest','southwest','west-southwest','west','west-northwest','northwest','north-northwest'];
 
 const say=t=>{OUT.textContent=t;OUT.classList.remove('in');void OUT.offsetWidth;OUT.classList.add('in')};
-const relabel=t=>{S.label=t;B.textContent=t};
+const G=()=>window.BTN3D;
+const relabel=t=>{S.label=t;B.textContent=t;G()?.label(t)};
 const sec=n=>n===1?'1 second':`${n.toLocaleString('en-US')} seconds`;
 
 // Every outcome is final. None of them are explained.
@@ -77,12 +83,13 @@ const DECK=[
   ()=>{S.grav++;return 'Gravity has been adjusted by 0.0001%. You may not notice.'},
   ()=>'Thank you. Your soup is ready.',
   ()=>'This press has been logged and will be ignored.',
-  ()=>{relabel('Teapot');return 'Error 418. The button is a teapot.'},
+  ()=>{relabel('Teapot');G()?.teapot(true);return 'Error 418. The button is a teapot.'},
   ()=>{goose();return 'A goose saw that.'},
   ()=>{const s=Math.max(1,Math.round((Date.now()-S.last)/1000));return `You are now ${sec(s)} older.`},
   ()=>'Please hold. Your call is important to the bees.',
   ()=>'Press accepted. Press rejected. Press accepted.',
-  ()=>{rest();return 'The button would like some time alone.'},
+  ()=>'The button would like some time alone. It will not be getting any.',
+  ()=>{const h=S.heading;if(h==null)return 'The button is facing the wrong way.';return `The button is facing ${DIRS[Math.round(h/22.5)%16]}. This has been approved.`},
   ()=>'Wednesday has been moved to a later date.',
   ()=>'Your spoon has been calibrated.',
   ()=>'Correct.',
@@ -112,7 +119,6 @@ function draw(){
 
 let gt=0;
 function goose(){const g=$('goose');g.classList.add('on');clearTimeout(gt);gt=setTimeout(()=>g.classList.remove('on'),2600)}
-function rest(){B.disabled=true;B.textContent='…';setTimeout(()=>{B.disabled=false;B.textContent=S.label},3200)}
 
 function render(){
   root.style.setProperty('--moon',S.moon+'cm');
@@ -123,19 +129,196 @@ function render(){
   set('m_d',S.ducks?`Ducks: ${S.ducks>12?'🦆 × '+S.ducks:'🦆'.repeat(S.ducks)}`:'');
   set('m_m',S.moon?`Moon: ${S.moon} cm to the left`:'');
   set('m_g',S.grav?`Gravity: −${(S.grav*0.0001).toFixed(4)}%`:'');
+  set('m_s',S.shakes?`Shaken ${S.shakes} time${S.shakes===1?'':'s'}`:'');
 }
 
 B.addEventListener('click',()=>{
-  if(B.disabled)return;
   S.n++;
-  if(S.label==='Teapot')relabel('Press');
+  if(S.label==='Teapot'){relabel('Press');G()?.teapot(false)}
   const pick=AT[S.n]||draw();
   say(pick());
   S.last=Date.now();
-  if(S.n===1)$('kick').textContent='Thank you.';
+  if(S.n===1){$('kick').textContent='Thank you.';ask()}
+  buzz(12);
   render();
 });
+
+// ---- The phone is also involved now. ----
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const pickOf=a=>a[Math.floor(Math.random()*a.length)];
+const SHAKE=[
+  ()=>'Shaking has been noted. The goose is unimpressed.',
+  ()=>{S.ducks=Math.max(1,S.ducks);return 'All ducks have been redistributed.'},
+  ()=>'Please stop. The moon is trying to sleep.',
+  ()=>'The page has been stirred, not shaken.',
+  ()=>{S.moon=0;return 'The moon has been put back. Nobody saw anything.'},
+  ()=>'Something fell off. It was not important.',
+  ()=>{relabel(pickOf(['Dizzy','Ow','Hm','No','Stop']));return 'The button did not enjoy that.'},
+  ()=>'Your request to shake has been received and shaken.',
+  ()=>{S.grav=0;return 'Gravity has been reset. Thank you for your patience.'},
+];
+const TILT=[
+  'Please hold the phone level. The ducks are getting nervous.',
+  'The button is rolling. This is normal.',
+  'Careful. That side is downhill.',
+];
+// iOS asks for permission, and only from inside a press.
+let asked=false;
+function ask(){
+  if(asked)return;asked=true;
+  const reqs=[window.DeviceOrientationEvent,window.DeviceMotionEvent].filter(c=>c&&typeof c.requestPermission==='function');
+  if(!reqs.length){listen();return}
+  Promise.all(reqs.map(c=>c.requestPermission().catch(()=>'denied'))).then(r=>{
+    if(r.every(x=>x==='granted')){listen();say('Thank you. The button can now feel you.')}
+    else say('Understood. The button will pretend it never asked.');
+  });
 }
+let on=false;
+function listen(){
+  if(on)return;on=true;
+  addEventListener('deviceorientation',orient);
+  addEventListener('devicemotion',motion);
+}
+let pose='up',poseSince=0,poseT=0,tilted=false,tiltSaid=0;
+const clamp=(x,a)=>Math.max(-a,Math.min(a,x));
+function orient(e){
+  const b=e.beta,g=e.gamma;if(b==null||g==null)return;
+  if(e.webkitCompassHeading!=null)S.heading=e.webkitCompassHeading;
+  else if(e.absolute&&e.alpha!=null)S.heading=(360-e.alpha)%360;
+  // The button is heavy and leans downhill. The moon drifts the other way.
+  G()?.tilt(b,g);
+  root.style.setProperty('--rx',clamp(g,45)*1.6+'px');
+  root.style.setProperty('--ry',clamp(b-45,45)*1.2+'px');
+  root.style.setProperty('--mx',clamp(-g,45)*.8+'px');
+  root.style.setProperty('--my',clamp(45-b,45)*.5+'px');
+  const now=Date.now();
+  const t=Math.abs(g);
+  if(!tilted&&t>40&&Math.abs(b)<120){tilted=true;if(now-tiltSaid>8000){tiltSaid=now;say(pickOf(TILT))}}else if(tilted&&t<25)tilted=false;
+  const p=Math.abs(b)>150?'down':b<-55?'flip':'up';
+  if(p===pose){poseT=0;return}
+  if(!poseT){poseT=now;return}
+  if(now-poseT<450)return;
+  const was=pose,gone=now-poseSince;pose=p;poseSince=now;poseT=0;
+  if(p==='down')return;
+  if(p==='flip'){root.style.setProperty('--flip','180deg');say('You are holding it upside down. The page has been turned the right way up for you.');buzz([30,60,30]);return}
+  root.style.setProperty('--flip','0deg');
+  if(was==='down'){
+    const d=1+Math.floor(Math.random()*3);S.ducks+=d;
+    say(gone>4000?`Welcome back. While you were gone, ${d} duck${d===1?' was':'s were'} issued.`:'That was quick. The ducks did not notice.');
+    buzz([20,40,20,40,20]);render();
+  }else say('Thank you. Everything is upright again. Mostly.');
+}
+let lastShake=0,prev=null;
+function motion(e){
+  const a=e.acceleration,ag=e.accelerationIncludingGravity;let m=0;
+  if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);
+  else if(ag&&ag.x!=null){if(prev)m=Math.hypot(ag.x-prev.x,ag.y-prev.y,ag.z-prev.z);prev={x:ag.x,y:ag.y,z:ag.z}}
+  const now=Date.now();
+  if(m<18||now-lastShake<1500)return;
+  lastShake=now;S.shakes++;
+  say(pickOf(SHAKE)());goose();G()?.wobble();buzz([40,30,40]);render();
+}
+// Android needs no permission, so the phone can start listening before the first press.
+if(!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'))listen();
+}
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+// A real arcade button: chrome bezel, black housing, glossy red cap on a spring.
+// If WebGL or the CDN is missing, the flat CSS button above stays in charge.
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {TeapotGeometry} from 'three/addons/geometries/TeapotGeometry.js';
+
+const roll=document.getElementById('roll'),B=document.getElementById('b');
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2));
+r.toneMapping=THREE.ACESFilmicToneMapping;
+r.toneMappingExposure=1.05;
+roll.prepend(r.domElement);
+
+const scene=new THREE.Scene();
+const pm=new THREE.PMREMGenerator(r);
+scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+const key=new THREE.DirectionalLight(0xffffff,1.4);key.position.set(-3,6,4);scene.add(key);
+
+const cam=new THREE.PerspectiveCamera(30,1,.1,50);
+cam.position.set(0,5.4,5.2);cam.lookAt(0,.05,0);
+
+const rig=new THREE.Group();scene.add(rig);
+const lathe=(pts,seg=96)=>new THREE.LatheGeometry(pts.map(([x,y])=>new THREE.Vector2(x,y)),seg);
+const arc=(cx,cy,rad,a0,a1,n=10)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return [cx+rad*Math.cos(a),cy+rad*Math.sin(a)]});
+
+// Housing: a squat black puck with a soft shoulder.
+const housing=new THREE.Mesh(lathe([[0,.42],[1.3,.42],...arc(1.3,.3,.12,Math.PI/2,0),[1.5,.06],...arc(1.44,.06,.06,0,-Math.PI/2,4),[0,0]]),
+  new THREE.MeshPhysicalMaterial({color:0x141416,roughness:.32,metalness:.1,clearcoat:.6,clearcoatRoughness:.25,envMapIntensity:.7}));
+rig.add(housing);
+// Chrome bezel.
+const bezel=new THREE.Mesh(new THREE.TorusGeometry(1.2,.085,24,128),new THREE.MeshStandardMaterial({color:0xe6e6e6,metalness:1,roughness:.12}));
+bezel.rotation.x=-Math.PI/2;bezel.position.y=.44;rig.add(bezel);
+// Shadow under everything.
+const sc=document.createElement('canvas');sc.width=sc.height=256;
+{const c=sc.getContext('2d'),g=c.createRadialGradient(128,128,60,128,128,124);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,256,256)}
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(3.9,3.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));
+shadow.rotation.x=-Math.PI/2;shadow.position.y=-.01;rig.add(shadow);
+
+// The cap rides on a spring inside the bezel.
+const cap=new THREE.Group();cap.position.y=.32;rig.add(cap);
+const red=new THREE.MeshPhysicalMaterial({color:0xc4141c,roughness:.3,metalness:0,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:.55});
+const H=.5,R=1.06,E=.16;
+const body=new THREE.Mesh(lathe([[0,H+.03],[R-E-.3,H+.02],[R-E,H],...arc(R-E,H-E,E,Math.PI/2,0),[R,0],[0,0]]),red);
+cap.add(body);
+const lc=document.createElement('canvas');lc.width=lc.height=512;
+const lt=new THREE.CanvasTexture(lc);lt.colorSpace=THREE.SRGBColorSpace;lt.anisotropy=4;
+const label=new THREE.Mesh(new THREE.CircleGeometry(.82,64),new THREE.MeshStandardMaterial({map:lt,transparent:true,roughness:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+label.rotation.x=-Math.PI/2;label.position.y=H+.032;cap.add(label);
+function draw(t){
+  const c=lc.getContext('2d');c.clearRect(0,0,512,512);
+  let f=150;c.font=`700 ${f}px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif`;
+  while(c.measureText(t).width>400&&f>40){f-=6;c.font=`700 ${f}px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif`}
+  c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='rgba(120,20,25,.55)';c.fillText(t,256,262);
+  c.fillStyle='rgba(255,255,255,.95)';c.fillText(t,256,256);
+  lt.needsUpdate=true;
+}
+draw(B.textContent);
+const pot=new THREE.Mesh(new TeapotGeometry(.5,12),red);pot.position.y=.62;pot.rotation.y=-.5;pot.visible=false;cap.add(pot);
+
+// Springs: press depth, cap wobble, and the whole rig leaning with the phone.
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+let down=false,y=0,vy=0,wx=0,wz=0,vwx=0,vwz=0,tx=0,tz=0,dirty=true;
+const press=d=>{if(down!==d){down=d;dirty=true}};
+B.addEventListener('pointerdown',()=>press(true));
+['pointerup','pointercancel','pointerleave'].forEach(e=>B.addEventListener(e,()=>press(false)));
+B.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')press(true)});
+B.addEventListener('keyup',()=>press(false));
+B.addEventListener('click',e=>{if(!e.detail){press(true);setTimeout(()=>press(false),90)}});
+
+const clamp=(x,a)=>Math.max(-a,Math.min(a,x)),D=Math.PI/180;
+window.BTN3D={
+  label:t=>{draw(t);dirty=true},
+  teapot:on=>{pot.visible=on;body.visible=label.visible=!on;dirty=true},
+  wobble:()=>{vwx+=(Math.random()-.5)*14;vwz+=(Math.random()-.5)*14;vy+=2.5;dirty=true},
+  tilt:(b,g)=>{tx=clamp((b-45)*D*.45,.45);tz=clamp(-g*D*.45,.45);dirty=true},
+};
+
+function size(){const w=roll.clientWidth;r.setSize(w,w,false);dirty=true}
+const ro=new ResizeObserver(size);ro.observe(roll);size();
+
+let last=performance.now();
+function tick(now){
+  const dt=Math.min((now-last)/1000,1/30);last=now;
+  const damp=calm.matches?60:down?38:11;
+  vy+=(-900*(y-(down?-.28:0))-damp*vy)*dt;y+=vy*dt;
+  vwx+=(-160*wx-6*vwx)*dt;wx+=vwx*dt;vwz+=(-160*wz-6*vwz)*dt;wz+=vwz*dt;
+  cap.position.y=.32+y;cap.rotation.x=wx*.12;cap.rotation.z=wz*.12;
+  rig.rotation.x+=(tx-rig.rotation.x)*Math.min(1,dt*8);rig.rotation.z+=(tz-rig.rotation.z)*Math.min(1,dt*8);
+  const moving=Math.abs(vy)>1e-3||Math.abs(vwx)+Math.abs(vwz)>1e-3||Math.abs(tx-rig.rotation.x)+Math.abs(tz-rig.rotation.z)>1e-4;
+  if(moving||dirty){r.render(scene,cam);dirty=false}
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+roll.classList.add('gl');
 </script>
 </body>
 </html>
